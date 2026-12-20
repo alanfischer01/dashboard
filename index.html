@@ -370,14 +370,14 @@ renderWx=function(){};
 loadWx();setInterval(loadWx,20*60*1000);
 
 /* ===== video / hudba (YouTube) ===== */
-var player=null,ytReady=false,pending=null;
+var player=null,ytReady=false,pending=null,wantPlay=false,pTimer=null;
 var tag=document.createElement("script");tag.src="https://www.youtube.com/iframe_api";document.head.appendChild(tag);
 window.onYouTubeIframeAPIReady=function(){
-  player=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,rel:0},events:{onReady:function(){ytReady=true;var f=player.getIframe();f.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:0";if(pending){pending();pending=null}},onError:function(){try{player.nextVideo()}catch(e){}$("musicHint").textContent="Toto video nejde přehrát, přeskakuji…"}}});
+  player=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,rel:0},events:{onReady:function(){ytReady=true;var f=player.getIframe();f.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:0";if(pending){pending();pending=null}},onStateChange:function(e){if(wantPlay&&(e.data===5||e.data===-1)){try{player.playVideo()}catch(x){}}if(e.data===1)wantPlay=false},onError:function(){try{player.nextVideo()}catch(e){}$("musicHint").textContent="Toto video nejde přehrát, přeskakuji…"}}});
 };
 function playList(id){
   $("ph").style.display="none";$("ytwrap").style.border="0";
-  var go=function(){try{player.setShuffle(false)}catch(e){}player.loadPlaylist({listType:"playlist",list:id,index:0,startSeconds:0})};
+  var go=function(){try{player.setShuffle(false)}catch(e){}wantPlay=true;player.loadPlaylist({listType:"playlist",list:id,index:0,startSeconds:0});try{player.playVideo()}catch(e){}clearTimeout(pTimer);var tries=0;(function chk(){pTimer=setTimeout(function(){if(!wantPlay||++tries>6)return;try{var st=player.getPlayerState();if(st!==1&&st!==3)player.playVideo()}catch(e){}chk()},700)})()};
   if(ytReady)go();else pending=go;
 }
 function parsePl(u){var m=/[?&]list=([A-Za-z0-9_-]+)/.exec(u||"");return m?m[1]:(/^[A-Za-z0-9_-]{10,}$/.test(u||"")?u:"")}
