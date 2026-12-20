@@ -377,11 +377,12 @@ window.onYouTubeIframeAPIReady=function(){
 };
 function playList(id){
   $("ph").style.display="none";$("ytwrap").style.border="0";
-  var go=function(){player.loadPlaylist({listType:"playlist",list:id})};
+  var go=function(){try{player.setShuffle(false)}catch(e){}player.loadPlaylist({listType:"playlist",list:id,index:0,startSeconds:0})};
   if(ytReady)go();else pending=go;
 }
 function parsePl(u){var m=/[?&]list=([A-Za-z0-9_-]+)/.exec(u||"");return m?m[1]:(/^[A-Za-z0-9_-]{10,}$/.test(u||"")?u:"")}
 function pick(p){
+  activePick=cfg.picks.indexOf(p);renderPicks();
   var pl=parsePl(p.pl);
   if(pl){playList(pl);$("musicHint").textContent="Hraje: "+p.n;return}
   if(cfg.key){
@@ -393,10 +394,11 @@ function pick(p){
   $("musicHint").textContent="Bez nastavení se otevře YouTube Music. Playlist si nastav v ⚙️.";
   window.open("https://music.youtube.com/search?q="+encodeURIComponent(p.q),"_blank");
 }
+var activePick=-1;
 function renderPicks(){
   var box=$("picks");box.textContent="";
   cfg.picks.forEach(function(p,i){
-    var b=document.createElement("button");b.type="button";b.className="btn"+(i===2?" on":"");
+    var b=document.createElement("button");b.type="button";b.className="btn"+(i===activePick?" on":"");b.setAttribute("aria-pressed",i===activePick?"true":"false");
     var ic=document.createElement("span");ic.className="ic";ic.textContent=p.e;
     var t=document.createElement("span");t.textContent=p.n;
     b.appendChild(ic);b.appendChild(t);b.addEventListener("click",function(){pick(p)});box.appendChild(b);
