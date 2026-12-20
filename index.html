@@ -23,6 +23,18 @@ body{margin:0;background:radial-gradient(1100px 600px at 15% -10%,#2b1e12 0%,var
  .layout>div::-webkit-scrollbar{display:none}
  #clock{font-size:clamp(3.4rem,10vh,5.6rem)}
 }
+@media(orientation:portrait) and (min-width:701px){
+ body{padding:16px 18px;height:100vh;height:100dvh;overflow:hidden}
+ .layout{height:calc(100dvh - 32px);grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto;gap:16px 20px;max-width:none}
+ .layout>div:nth-child(1),.layout>div:nth-child(2){overflow-y:auto;min-height:0;scrollbar-width:none}
+ .layout>div:nth-child(3){grid-column:1/-1;display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
+ .layout>div:nth-child(3) .music{padding:14px}
+ #jokeCard{margin-top:0!important}
+ #clock{font-size:4.2rem}
+ .sect{margin-bottom:20px}.tile{margin-bottom:10px;padding:14px 16px}
+ .btn{min-height:60px;padding:8px 12px}
+ li{padding:10px 4px}
+}
 #clock{font-size:clamp(4rem,9vw,6.4rem);font-weight:300;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 #date{color:var(--ink);opacity:.85;font-size:1.05rem;margin-top:10px}
 #nameday{color:var(--mut);font-size:.9rem;margin-top:4px}
@@ -73,8 +85,8 @@ input[type=checkbox]:checked::after{transform:rotate(-45deg) scale(1) translate(
   <div id="clock">--:--</div>
   <div id="date"></div>
   <div id="nameday">Svátek má <b id="svatek"></b> · zítra <span id="zitra"></span></div>
-  <div class="tile" style="margin-top:26px">
-    <div class="lbl">Počasí</div>
+  <div class="tile" id="wxTile" role="button" tabindex="0" style="margin-top:26px;cursor:pointer">
+    <div class="lbl">Počasí <span style="float:right;color:var(--gold);letter-spacing:0;text-transform:none">průběh dne ›</span></div>
     <div class="wx"><b id="wx">–</b></div>
     <div class="hint" id="wxSub"></div>
   </div>
@@ -150,6 +162,13 @@ input[type=checkbox]:checked::after{transform:rotate(-45deg) scale(1) translate(
 </div>
 </div>
 
+<div id="wxOv" hidden style="position:fixed;inset:0;z-index:50;background:#0b0705ee;display:flex;align-items:center;justify-content:center;padding:18px">
+  <div class="tile" style="width:min(980px,100%);max-height:100%;overflow:auto;margin:0">
+    <h2 style="margin-bottom:6px"><span id="wxOvT">Dnes po hodinách</span><small id="wxOvS"></small><button class="pill" id="wxClose" type="button" style="margin-left:auto;min-height:40px">✕ Zavřít</button></h2>
+    <div style="display:flex;gap:18px;color:var(--mut);font-size:.8rem;margin:0 0 6px"><span><b style="color:var(--gold)">━</b> Teplota (°C)</span><span><b style="color:#7fb2e5">▮</b> Srážky (mm)</span></div>
+    <div id="wxChart"></div>
+  </div>
+</div>
 <script>
 (function(){
 var NAMES={
@@ -327,23 +346,25 @@ $("allOff").addEventListener("click",function(){
 renderEv();refresh();setInterval(refresh,8000);
 
 /* ===== konfigurace ===== */
-var DEF={key:"",place:"Praha",lat:50.0755,lon:14.4378,ha:"",picks:[
- {e:"🎸",n:"Nohavica",q:"Jaromír Nohavica",pl:""},
- {e:"🎤",n:"Plihal",q:"Karel Plihal",pl:""},
- {e:"🎄",n:"Vánoční",q:"vánoční písničky",pl:""},
- {e:"🎶",n:"Ed Sheeran",q:"Ed Sheeran",pl:""}]};
+var DEF={key:"",place:"Ostrava",lat:49.8209,lon:18.2625,ha:"",picks:[
+ {e:"🎸",n:"Nohavica",q:"Jaromír Nohavica",pl:"PL08C5F274B5EE88B4"},
+ {e:"🎤",n:"Plihal",q:"Karel Plihal",pl:"PL3794243B5E97CDEB"},
+ {e:"🎄",n:"Vánoční",q:"vánoční písničky",pl:"PLCNkLAqiHIsiFJPSbrmJkNnS8xrPqcpQB"},
+ {e:"🎶",n:"Ed Sheeran",q:"Ed Sheeran",pl:"OLAK5uy_nHdqIgO1TNI8wr_GPvq1X7oUSMxvFU4Jw"}]};
 var cfg=Object.assign({},DEF,load("cfg",{}));
+cfg.picks=cfg.picks.map(function(p,i){return (!p.pl&&DEF.picks[i]&&DEF.picks[i].n===p.n)?Object.assign({},p,{pl:DEF.picks[i].pl}):p});
 if(cfg.ha)HA_URL=cfg.ha.replace(/\/$/,"");
 
 /* ===== počasí (Open-Meteo) ===== */
 var WC={0:"☀️ Jasno",1:"🌤️ Skoro jasno",2:"⛅ Polojasno",3:"☁️ Zataženo",45:"🌫️ Mlha",48:"🌫️ Mlha",51:"🌦️ Mrholení",53:"🌦️ Mrholení",55:"🌧️ Mrholení",61:"🌧️ Déšť",63:"🌧️ Déšť",65:"🌧️ Silný déšť",71:"🌨️ Sníh",73:"🌨️ Sníh",75:"❄️ Silný sníh",77:"🌨️ Sněhové zrnka",80:"🌦️ Přeháňky",81:"🌧️ Přeháňky",82:"🌧️ Silné přeháňky",85:"🌨️ Sněhové přeháňky",86:"🌨️ Sněžení",95:"⛈️ Bouřka",96:"⛈️ Bouřka s kroupami",99:"⛈️ Bouřka s kroupami"};
 function loadWx(){
-  fetch("https://api.open-meteo.com/v1/forecast?latitude="+cfg.lat+"&longitude="+cfg.lon+"&current=temperature_2m,weather_code&daily=temperature_2m_max,weather_code&forecast_days=4&timezone=auto")
+  fetch("https://api.open-meteo.com/v1/forecast?latitude="+cfg.lat+"&longitude="+cfg.lon+"&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation&daily=temperature_2m_max,weather_code&forecast_days=4&timezone=auto")
   .then(function(r){return r.json()}).then(function(j){
+    wxH=j.hourly;wxDemo=false;
     $("wx").textContent=Math.round(j.current.temperature_2m)+"° "+(WC[j.current.weather_code]||"");
     var f=[];for(var i=1;i<4;i++){var d=new Date(j.daily.time[i]);f.push(DAYS[d.getDay()].slice(0,2)+" "+Math.round(j.daily.temperature_2m_max[i])+"°")}
     $("wxSub").textContent=cfg.place+" · "+f.join(" · ");
-  }).catch(function(){$("wx").textContent="3° ☁️ Zataženo";$("wxSub").textContent="ukázka · Út 4° · St 2° · Čt 1°"});
+  }).catch(function(){wxDemo=true;$("wx").textContent="3° ☁️ Zataženo";$("wxSub").textContent="ukázka · Út 4° · St 2° · Čt 1°"});
 }
 renderWx=function(){};
 loadWx();setInterval(loadWx,20*60*1000);
@@ -352,7 +373,7 @@ loadWx();setInterval(loadWx,20*60*1000);
 var player=null,ytReady=false,pending=null;
 var tag=document.createElement("script");tag.src="https://www.youtube.com/iframe_api";document.head.appendChild(tag);
 window.onYouTubeIframeAPIReady=function(){
-  player=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,rel:0},events:{onReady:function(){ytReady=true;if(pending){pending();pending=null}}}});
+  player=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,rel:0},events:{onReady:function(){ytReady=true;var f=player.getIframe();f.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:0";if(pending){pending();pending=null}},onError:function(){try{player.nextVideo()}catch(e){}$("musicHint").textContent="Toto video nejde přehrát, přeskakuji…"}}});
 };
 function playList(id){
   $("ph").style.display="none";$("ytwrap").style.border="0";
@@ -395,7 +416,7 @@ function openCfg(){
 $("cfgBtn").addEventListener("click",function(){if($("cfgBox").hidden)openCfg();else $("cfgBox").hidden=true});
 $("cfgSave").addEventListener("click",function(){
   document.querySelectorAll("#cfgPicks input").forEach(function(i){cfg.picks[+i.dataset.i].pl=i.value.trim()});
-  cfg.key=$("cfgKey").value.trim();cfg.place=$("cfgPlace").value.trim()||"Praha";
+  cfg.key=$("cfgKey").value.trim();cfg.place=$("cfgPlace").value.trim()||"Ostrava";
   cfg.lat=parseFloat($("cfgLat").value)||DEF.lat;cfg.lon=parseFloat($("cfgLon").value)||DEF.lon;cfg.ha=$("cfgHa").value.trim();
   save("cfg",cfg);$("cfgBox").hidden=true;location.reload();
 });
@@ -453,6 +474,42 @@ function renderSaved(){
 $("jSaved").addEventListener("click",function(){renderSaved();$("jokeView").hidden=true;$("savedView").hidden=false});
 $("jBack").addEventListener("click",function(){$("savedView").hidden=true;$("jokeView").hidden=false});
 showJoke(false);
+
+/* ===== detail počasí ===== */
+var wxH=null,wxDemo=true;
+function demoHourly(){
+  var d=new Date(),ds=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2),t=[],T=[],P=[];
+  for(var h=0;h<24;h++){t.push(ds+"T"+("0"+h).slice(-2)+":00");T.push(+(2+3*Math.sin((h-9)/24*2*Math.PI)).toFixed(1));P.push(h>=14&&h<=18?+(0.3+0.2*(h-14)%0.7).toFixed(1):0)}
+  return{time:t,temperature_2m:T,precipitation:P};
+}
+function svgEl(n,a,txt){var e=document.createElementNS("http://www.w3.org/2000/svg",n);for(var k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e}
+function drawWx(){
+  var H=wxH&&wxH.time?wxH:demoHourly(),d=new Date();
+  var ds=d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
+  var idx=[];H.time.forEach(function(x,i){if(x.indexOf(ds)===0)idx.push(i)});
+  var T=idx.map(function(i){return H.temperature_2m[i]}),P=idx.map(function(i){return H.precipitation[i]||0});
+  var W=960,Ht=340,L=44,R=16,Tp=20,B=34,w=W-L-R,h=Ht-Tp-B;
+  var mn=Math.floor(Math.min.apply(null,T)-1),mx=Math.ceil(Math.max.apply(null,T)+1);
+  var pm=Math.max(2,Math.ceil(Math.max.apply(null,P)));
+  var x=function(i){return L+w*(i+0.5)/T.length},y=function(v){return Tp+h*(1-(v-mn)/(mx-mn))};
+  var svg=svgEl("svg",{viewBox:"0 0 "+W+" "+Ht,width:"100%",role:"img","aria-label":"Teplota a srážky během dne"});
+  svg.style.display="block";
+  for(var g=0;g<=4;g++){var v=mn+(mx-mn)*g/4,yy=y(v);svg.appendChild(svgEl("line",{x1:L,x2:W-R,y1:yy,y2:yy,stroke:"#32271d","stroke-width":1}));svg.appendChild(svgEl("text",{x:L-8,y:yy+4,"text-anchor":"end",fill:"#b3a38f","font-size":13},Math.round(v)+"°"))}
+  P.forEach(function(p,i){var bh=h*0.45*p/pm;if(p>0)svg.appendChild(svgEl("rect",{x:x(i)-w/T.length*0.3,y:Tp+h-bh,width:w/T.length*0.6,height:bh,rx:3,fill:"#7fb2e5",opacity:.85}))});
+  var pts=T.map(function(v,i){return x(i)+","+y(v)}).join(" ");
+  svg.appendChild(svgEl("polyline",{points:pts,fill:"none",stroke:"#e9b261","stroke-width":3.5,"stroke-linejoin":"round","stroke-linecap":"round"}));
+  var now=d.getHours();
+  T.forEach(function(v,i){if((i%3===0&&Math.abs(i-now)>1)||i===now){svg.appendChild(svgEl("text",{x:x(i),y:Ht-12,"text-anchor":"middle",fill:i===now?"#e9b261":"#b3a38f","font-size":13},i+":00"))}});
+  if(T.length>now){svg.appendChild(svgEl("line",{x1:x(now),x2:x(now),y1:Tp,y2:Tp+h,stroke:"#e9b261","stroke-dasharray":"4 5","stroke-width":1.5}));svg.appendChild(svgEl("circle",{cx:x(now),cy:y(T[now]),r:6,fill:"#e9b261"}));svg.appendChild(svgEl("text",{x:x(now),y:y(T[now])-12,"text-anchor":"middle",fill:"#fff6e8","font-size":15,"font-weight":600},Math.round(T[now])+"°"))}
+  var ch=$("wxChart");ch.textContent="";ch.appendChild(svg);
+  var tot=P.reduce(function(a,b){return a+b},0);
+  $("wxOvS").textContent=cfg.place+" · min "+Math.round(Math.min.apply(null,T))+"°, max "+Math.round(Math.max.apply(null,T))+"° · srážky "+tot.toFixed(1)+" mm"+(wxDemo?" · ukázka":"");
+}
+function openWx(){drawWx();$("wxOv").hidden=false}
+$("wxTile").addEventListener("click",openWx);
+$("wxTile").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();openWx()}});
+$("wxClose").addEventListener("click",function(){$("wxOv").hidden=true});
+$("wxOv").addEventListener("click",function(e){if(e.target===$("wxOv"))$("wxOv").hidden=true});
 if("serviceWorker" in navigator&&location.protocol.indexOf("http")===0){navigator.serviceWorker.register("sw.js").catch(function(){})}
 })();
 </script>
