@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Rodinný dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#120d09;--tile:#1d1610;--tile2:#251c14;--line:#32271d;--ink:#f5ecdf;--mut:#b3a38f;--gold:#e9b261;--gold2:#c98f3a;--goldbg:#4d3a1f}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(1100px 600px at 15% -10%,#2b1e12 0%,var(--bg) 70%) fixed;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;padding:26px 28px;min-height:100vh;-webkit-font-smoothing:antialiased}
+.layout{display:grid;grid-template-columns:minmax(250px,1fr) minmax(300px,1.3fr) minmax(280px,1.1fr);gap:30px;max-width:1500px;margin:0 auto}
+@media(max-width:700px){.layout{grid-template-columns:1fr}}
+@media(orientation:landscape) and (min-width:701px){
+ body{padding:20px 24px;height:100vh;overflow:hidden}
+ .layout{height:calc(100vh - 40px);max-width:none;gap:26px}
+ .layout>div{overflow-y:auto;min-height:0;scrollbar-width:none}
+ .layout>div::-webkit-scrollbar{display:none}
+ #clock{font-size:clamp(3.4rem,10vh,5.6rem)}
+}
+#clock{font-size:clamp(4rem,9vw,6.4rem);font-weight:300;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+#date{color:var(--ink);opacity:.85;font-size:1.05rem;margin-top:10px}
+#nameday{color:var(--mut);font-size:.9rem;margin-top:4px}
+#nameday b{color:var(--gold);font-weight:600}
+h2{font-size:.72rem;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--mut);margin:0 0 14px;display:flex;align-items:center;gap:10px}
+h2 small{font-size:.72rem;letter-spacing:.04em;text-transform:none;color:var(--gold);font-weight:500}
+.sect{margin-bottom:30px}
+.tile{background:linear-gradient(180deg,var(--tile2),var(--tile));border:1px solid var(--line);border-radius:22px;padding:18px 20px;margin-bottom:14px}
+.wx{display:flex;align-items:baseline;gap:12px}
+.wx b{font-size:1.8rem;font-weight:300;letter-spacing:-.03em}
+.wx span{font-size:1.05rem}
+.hint{color:var(--mut);font-size:.78rem;margin:10px 2px 0;line-height:1.4}
+.lbl{color:var(--mut);font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;margin:0 0 10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{display:flex;align-items:center;gap:14px;min-height:72px;padding:12px 16px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,var(--tile2),var(--tile));color:var(--ink);font:inherit;font-weight:500;text-decoration:none;cursor:pointer;width:100%;text-align:left;transition:transform .12s,background .2s,border-color .2s}
+.btn.on{background:linear-gradient(160deg,#6b4d25,var(--goldbg));border-color:#8f6a31;box-shadow:0 6px 22px -10px #e9b26166}
+.btn:active{transform:scale(.97)}
+.btn .ic{font-size:1.5rem;flex:none}
+.btn small{display:block;color:var(--mut);font-weight:400;font-size:.76rem;margin-top:2px}
+.btn.on small{color:#e6cf9f}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:6px 20px;border-radius:999px;border:1px solid var(--line);background:var(--tile);color:var(--ink);font:inherit;font-size:.9rem;cursor:pointer}
+.pill:active{transform:scale(.96)}
+.pill.gold{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#2a1b08;border:0;font-weight:600}
+.link{background:none;border:0;color:var(--mut);font:inherit;font-size:.78rem;text-decoration:underline;cursor:pointer;padding:6px 2px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:16px;padding:13px 6px;border-bottom:1px solid #2a2017;font-size:1.1rem;color:#fff6e8;font-weight:500}
+li:last-child{border-bottom:0}
+li span{flex:1;word-break:break-word}
+li.empty{color:#c9baa6;font-size:.95rem}
+.ev-t{color:var(--gold);font-variant-numeric:tabular-nums;font-weight:500;margin-right:8px}
+li.gone{opacity:0;transform:translateX(14px);transition:.25s}
+/* hezké zaškrtávátko */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;width:28px;height:28px;flex:none;border-radius:50%;border:1.6px solid #6a5a46;background:transparent;display:grid;place-content:center;cursor:pointer;transition:all .2s;margin:0}
+input[type=checkbox]::after{content:"";width:12px;height:7px;border-left:2.4px solid #2a1b08;border-bottom:2.4px solid #2a1b08;transform:rotate(-45deg) scale(0) translate(1px,-1px);transition:transform .18s}
+input[type=checkbox]:hover{border-color:var(--gold)}
+input[type=checkbox]:checked{background:linear-gradient(180deg,var(--gold),var(--gold2));border-color:var(--gold)}
+input[type=checkbox]:checked::after{transform:rotate(-45deg) scale(1) translate(1px,-1px)}
+.row{display:flex;gap:10px;margin-top:14px}
+.row input[type=text],.row input[type=password]{flex:1;min-width:0;font:inherit;font-size:.95rem;padding:13px 16px;border-radius:999px;border:1px solid var(--line);background:#150f0a;color:var(--ink);outline:0}
+.row input:focus{border-color:var(--gold2)}
+.live{color:var(--gold);font-weight:600}
+.music{background:linear-gradient(150deg,#33251a,#17100a);border-radius:26px;padding:20px;border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div class="layout">
+<div>
+  <div id="clock">--:--</div>
+  <div id="date"></div>
+  <div id="nameday">Svátek má <b id="svatek"></b> · zítra <span id="zitra"></span></div>
+  <div class="tile" style="margin-top:26px">
+    <div class="lbl">Počasí</div>
+    <div class="wx"><b id="wx">–</b></div>
+    <div class="hint" id="wxSub"></div>
+  </div>
+  <div class="sect">
+    <h2>Dnes v kalendáři</h2>
+    <ul id="events"></ul>
+    <form class="row" id="evForm">
+      <input type="text" id="evText" placeholder="Např. 16:00 fotbal" aria-label="Nová událost">
+      <button class="pill gold" type="submit">Přidat</button>
+    </form>
+    <p class="hint" id="evHint">Ruční seznam, každý den se vyčistí. Kalendář z Home Assistantu se zobrazí po připojení.</p>
+  </div>
+</div>
+
+<div>
+  <div class="sect">
+    <h2>Domácnost <small id="homeInfo"></small><button class="pill" id="allOff" type="button" style="margin-left:auto;min-height:36px;padding:2px 14px;font-size:.8rem" hidden>Vše vypnout</button></h2>
+    <div class="grid2" id="devices" style="margin-bottom:10px"></div>
+    <button class="link" id="setupLink" type="button">Připojit Home Assistant</button>
+    <div id="setup" class="tile" hidden>
+      <div class="lbl">Připojení k Home Assistantu</div>
+      <p class="hint">Vlož dlouhodobý přístupový token (HA → Profil → Zabezpečení → Dlouhodobé přístupové tokeny). Uloží se jen v tomto zařízení.</p>
+      <div class="row"><input type="password" id="tokenIn" placeholder="Token" aria-label="Token"><button class="pill" id="tokenOk" type="button">Uložit</button></div>
+    </div>
+    <p class="hint" id="haHint"></p>
+  </div>
+  <div class="sect">
+    <h2>Poznámky<button id="addBtn" type="button" aria-label="Nová poznámka (diktování)" style="margin-left:auto;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(180deg,var(--gold),var(--gold2));color:#2a1b08;font-size:1.5rem;font-weight:400;line-height:1;display:grid;place-content:center;padding:0 0 2px;box-shadow:0 4px 14px -4px #e9b261aa">+</button></h2>
+    <ul id="notes"></ul>
+    <div class="row" id="newRow" hidden>
+      <input type="text" id="noteText" placeholder="Mluv nebo piš…" aria-label="Nová poznámka">
+      <button class="pill gold" id="noteOk" type="button">Přidat</button>
+    </div>
+    
+    <p class="hint" id="dictHint"></p>
+  </div>
+</div>
+
+<div>
+  <div class="music">
+    <h2>Hudba a video <button class="pill" id="cfgBtn" type="button" style="margin-left:auto;min-height:36px;padding:2px 14px" aria-label="Nastavení">⚙︎</button></h2>
+    <div class="grid2" id="picks"></div>
+    <div id="ytwrap" style="margin-top:12px;border-radius:16px;overflow:hidden;background:#0c0805;border:2px dashed var(--line);aspect-ratio:16/9;position:relative"><div id="ph" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mut);gap:6px"><span style="font-size:2.4rem">▶️</span><span>Vyber hudbu, tady se objeví video</span></div><div id="yt" style="position:absolute;inset:0"></div></div>
+    <div class="grid2" id="ctl" style="margin-top:10px">
+      <button class="pill" id="pPrev" type="button">⏮</button><button class="pill" id="pNext" type="button">⏭</button>
+    </div>
+    <p class="hint" id="musicHint"></p>
+  </div>
+  <div class="tile" id="jokeCard" style="margin-top:14px">
+    <h2>Vtip dne <small id="jokeNo"></small></h2>
+    <div id="jokeView">
+      <div id="joke" role="button" tabindex="0" aria-label="Další vtip" style="font-size:1.15rem;line-height:1.45;color:#fff6e8;font-weight:500;min-height:3.6em;cursor:pointer"></div>
+      <div class="row" style="margin-top:12px;align-items:center">
+        <button class="pill" id="jLike" type="button" aria-label="Uložit vtip" style="min-width:56px">👍</button>
+        <button class="pill" id="jNext" type="button" aria-label="Další vtip">↻ Další</button>
+        <button class="pill" id="jSaved" type="button" style="margin-left:auto">⭐ Uložené <span id="jCount">0</span></button>
+      </div>
+    </div>
+    <div id="savedView" hidden>
+      <ul id="savedList"></ul>
+      <div class="row"><button class="pill" id="jBack" type="button">← Zpět na vtip</button></div>
+    </div>
+  </div>
+  <div class="tile" id="cfgBox" hidden>
+    <div class="lbl">Nastavení</div>
+    <p class="hint">Odkaz na playlist z YouTube (pro přehrávání bez klíče) nebo klíč YouTube Data API (hledání samo). Vše se ukládá jen v tomto zařízení.</p>
+    <div id="cfgPicks"></div>
+    <div class="row"><input type="text" id="cfgKey" placeholder="YouTube API klíč (volitelné)"></div>
+    <div class="row"><input type="text" id="cfgPlace" placeholder="Místo, např. Praha"><input type="text" id="cfgLat" placeholder="šířka" style="max-width:90px"><input type="text" id="cfgLon" placeholder="délka" style="max-width:90px"></div>
+    <div class="row"><input type="text" id="cfgHa" placeholder="Adresa Home Assistantu (prázdné = tento server)"></div>
+    <div class="row"><button class="pill" id="cfgSave" type="button">Uložit</button></div>
+  </div>
+</div>
+</div>
+
+<script>
+(function(){
+var NAMES={
+1:"Nový rok|Karina|Radmila|Diana|Dalimil|Tři králové|Vilma|Čestmír|Vladan|Břetislav|Bohdana|Pravoslav|Edita|Radovan|Alice|Ctirad|Drahoslav|Vladislav|Doubravka|Ilona|Běla|Slavomír|Zdeněk|Milena|Miloš|Zora|Ingrid|Otýlie|Zdislava|Robin|Marika",
+2:"Hynek|Nela|Blažej|Jarmila|Dobromila|Vanda|Veronika|Milada|Apolena|Mojmír|Božena|Slavěna|Věnceslav|Valentýn|Jiřina|Ljuba|Miloslava|Gizela|Patrik|Oldřich|Lenka|Petr|Svatopluk|Matěj|Liliana|Dorota|Alexandr|Lumír|Horymír",
+3:"Bedřich|Anežka|Kamil|Stela|Kazimír|Miroslav|Tomáš|Gabriela|Františka|Viktorie|Anděla|Řehoř|Růžena|Rút a Matylda|Ida|Elena a Herbert|Vlastimil|Eduard|Josef|Světlana|Radek|Leona|Ivona|Gabriel|Marián|Emanuel|Dita|Soňa|Taťána|Arnošt|Kvido",
+4:"Hugo|Erika|Richard|Ivana|Miroslava|Vendula|Heřman a Hermína|Ema|Dušan|Darja|Izabela|Julius|Aleš|Vincenc|Anastázie|Irena|Rudolf|Valérie|Rostislav|Marcela|Alexandra|Evženie|Vojtěch|Jiří|Marek|Oto|Jaroslav|Vlastislav|Robert|Blahoslav",
+5:"Svátek práce|Zikmund|Alexej|Květoslav|Klaudie|Radoslav|Stanislav|Den vítězství|Ctibor|Blažena|Svatava|Pankrác|Servác|Bonifác|Žofie|Přemysl|Aneta|Nataša|Ivo|Zbyšek|Monika|Emil|Vladimír|Jana|Viola|Filip|Valdemar|Vilém|Maxmilián|Ferdinand|Kamila",
+6:"Laura|Jarmil|Tamara|Dalibor|Dobroslav|Norbert|Iveta a Slavoj|Medard|Stanislava|Gita|Bruno|Antonie|Antonín|Roland|Vít|Zbyněk|Adolf|Milan|Leoš|Květa|Alois|Pavla|Zdeňka|Jan|Ivan|Adriana|Ladislav|Lubomír|Petr a Pavel|Šárka",
+7:"Jaroslava|Patricie|Radomír|Prokop|Cyril a Metoděj|Jan Hus|Bohuslava|Nora|Drahoslava|Libuše a Amálie|Olga|Bořek|Markéta|Karolína|Jindřich|Luboš|Martina|Drahomíra|Čeněk|Ilja|Vítězslav|Magdaléna|Libor|Kristýna|Jakub|Anna|Věroslav|Viktor|Marta|Bořivoj|Ignác",
+8:"Oskar|Gustav|Miluše|Dominik|Kristián|Oldřiška|Lada|Soběslav|Roman|Vavřinec|Zuzana|Klára|Alena|Alan|Hana|Jáchym|Petra|Helena|Ludvík|Bernard|Johana|Bohuslav|Sandra|Bartoloměj|Radim|Luděk|Otakar|Augustýn|Evelína|Vladěna|Pavlína",
+9:"Linda a Samuel|Adéla|Bronislav|Jindřiška|Boris|Boleslav|Regina|Mariana|Daniela|Irma|Denisa|Marie|Lubor|Radka|Jolana|Ludmila|Naděžda|Kryštof|Zita|Oleg|Matouš|Darina|Berta|Jaromír|Zlata|Andrea|Jonáš|Václav|Michal|Jeroným",
+10:"Igor|Olivie a Oliver|Bohumil|František|Eliška|Hanuš|Justýna|Věra|Štefan a Sára|Marina|Andrej|Marcel|Renáta|Agáta|Tereza|Havel|Hedvika|Lukáš|Michaela|Vendelín|Brigita|Sabina|Teodor|Nina|Beáta|Erik|Šarlota a Zoe|Státní svátek|Silvie|Tadeáš|Štěpánka",
+11:"Felix|Dušičky a Tobiáš|Hubert|Karel|Miriam|Liběna|Saskie|Bohumír|Bohdan|Evžen|Martin|Benedikt|Tibor|Sáva|Leopold|Otmar|Mahulena|Romana|Alžběta|Nikola|Albert|Cecílie|Klement|Emílie|Kateřina|Artur|Xenie|René|Zina|Ondřej",
+12:"Iva|Blanka|Svatoslav|Barbora|Jitka|Mikuláš|Ambrož a Benjamín|Květoslava|Vratislav|Julie|Dana|Simona|Lucie|Lýdie|Radana|Albína|Daniel|Miloslav|Ester|Dagmar|Natálie|Šimon|Vlasta|Adam a Eva|1. svátek vánoční|Štěpán|Žaneta|Bohumila|Judita|David|Silvestr"
+};
+function nameOn(d){var l=(NAMES[d.getMonth()+1]||"").split("|");return l[d.getDate()-1]||""}
+var $=function(i){return document.getElementById(i)};
+function load(k,def){try{var v=JSON.parse(localStorage.getItem(k));return v==null?def:v}catch(e){return def}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function dayKey(){var d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+
+/* hodiny + svátek */
+var DAYS=["neděle","pondělí","úterý","středa","čtvrtek","pátek","sobota"];
+var MONTHS=["ledna","února","března","dubna","května","června","července","srpna","září","října","listopadu","prosince"];
+function tick(){
+  var d=new Date();
+  $("clock").textContent=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+  $("date").textContent=DAYS[d.getDay()]+" "+d.getDate()+". "+MONTHS[d.getMonth()]+" "+d.getFullYear();
+  var n=nameOn(d);
+  $("svatek").textContent=n;
+  
+  var t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1);
+  $("zitra").textContent=nameOn(t);
+}
+tick();setInterval(tick,15000);
+
+/* události dne (ručně, mažou se každý den) */
+var ev=load("ev",{day:dayKey(),items:["07:45 škola – děti","16:00 fotbal (Honza)","18:30 společná večeře","20:00 pohádka před spaním"]});
+if(ev.day!==dayKey()){ev={day:dayKey(),items:[]};save("ev",ev)}
+function renderEv(){
+  var ul=$("events");ul.textContent="";
+  if(!ev.items.length){var li=document.createElement("li");li.className="empty";li.textContent="Dnes nic naplánováno 🎉";ul.appendChild(li)}
+  ev.items.forEach(function(t,i){
+    var li=document.createElement("li"),cb=document.createElement("input"),sp=document.createElement("span");
+    cb.type="checkbox";cb.setAttribute("aria-label","Hotovo");sp.textContent=t;
+    cb.addEventListener("change",function(){ev.items.splice(i,1);save("ev",ev);renderEv()});
+    li.appendChild(cb);li.appendChild(sp);ul.appendChild(li);
+  });
+}
+$("evForm").addEventListener("submit",function(e){
+  e.preventDefault();var v=$("evText").value.trim();if(!v)return;
+  ev.items.push(v);save("ev",ev);$("evText").value="";renderEv();
+});
+renderEv();
+
+/* poznámky */
+var notes=load("notes",["Koupit mléko a chleba","Dárek pro babičku","Zalít květiny","Zaplatit kroužek"]);
+function renderNotes(){
+  var ul=$("notes");ul.textContent="";
+  if(!notes.length){var li=document.createElement("li");li.className="empty";li.textContent="Žádné poznámky ✨";ul.appendChild(li)}
+  notes.forEach(function(t,i){
+    var li=document.createElement("li"),cb=document.createElement("input"),sp=document.createElement("span");
+    cb.type="checkbox";cb.setAttribute("aria-label","Hotovo – smazat");sp.textContent=t;
+    cb.addEventListener("change",function(){li.classList.add("gone");setTimeout(function(){notes.splice(i,1);save("notes",notes);renderNotes()},320)});
+    li.appendChild(cb);li.appendChild(sp);ul.appendChild(li);
+  });
+}
+renderNotes();
+
+var dict=null,listening=false,base="";
+function setHint(t,live){$("dictHint").textContent=t;$("dictHint").className="hint"+(live?" live":"")}
+function noDict(){setHint("Diktování tu nejde – piš, nebo na klávesnici stiskni 🎤.")}
+function commit(){
+  var v=$("noteText").value.trim();
+  if(v){notes.push(v);save("notes",notes);renderNotes()}
+  $("noteText").value="";$("newRow").hidden=true;setHint("");
+  if(dict&&listening){dict.stop().catch(function(){})}
+}
+$("noteOk").addEventListener("click",commit);
+$("noteText").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();commit()}});
+$("addBtn").addEventListener("click",function(){
+  $("newRow").hidden=false;$("noteText").value="";base="";
+  var p;
+  if(dict){try{p=dict.start()}catch(e){p=Promise.reject(e)}}
+  $("noteText").focus();
+  if(!dict){noDict();return}
+  p.then(function(){},function(err){noDict()});
+});
+if(window.claude&&claude.use){
+  claude.use("dictation").then(function(d){
+    if(!d)return;dict=d;
+    d.onPartial(function(r){$("noteText").value=(base+" "+r.text).trim()});
+    d.onFinal(function(r){base=(base+" "+r.text).trim();$("noteText").value=base});
+    d.onState(function(s){listening=s.state==="listening";if(listening)setHint("🎤 Poslouchám… řekni poznámku a pak stiskni ✔",true);else if(!$("newRow").hidden)setHint("")});
+  }).catch(function(){});
+}
+
+/* ===== Home Assistant ===== */
+var HA_URL=location.origin; // stránka běží z Home Assistantu (/local/…)
+var TOKEN=load("haToken","");
+function api(path,opt){opt=opt||{};opt.headers=Object.assign({"Authorization":"Bearer "+TOKEN,"Content-Type":"application/json"},opt.headers||{});return fetch(HA_URL+path,opt).then(function(r){if(r.status===401)throw new Error("auth");if(!r.ok)throw new Error("http "+r.status);return r.json()})}
+var states=[];
+var WX={sunny:"☀️ Slunečno","clear-night":"🌙 Jasno",cloudy:"☁️ Zataženo",partlycloudy:"⛅ Polojasno",rainy:"🌧️ Déšť",pouring:"🌧️ Liják",snowy:"❄️ Sníh",fog:"🌫️ Mlha",windy:"💨 Vítr",lightning:"⚡ Bouřky","lightning-rainy":"⛈️ Bouřky s deštěm",hail:"🌨️ Kroupy",snowyrainy:"🌨️ Déšť se sněhem"};
+function renderDevices(){
+  var box=$("devices");box.textContent="";
+  var devs=states.filter(function(s){return /^(light|switch)\./.test(s.entity_id)});
+  var on=0;
+  devs.forEach(function(s){
+    var isOn=s.state==="on";if(isOn)on++;
+    var b=document.createElement("button");b.type="button";b.className="btn"+(isOn?" on":"");
+    var ic=document.createElement("span");ic.className="ic";ic.textContent=s.entity_id.indexOf("light.")===0?"💡":"🔌";
+    var t=document.createElement("span");t.textContent=s.attributes.friendly_name||s.entity_id;
+    var sm=document.createElement("small");sm.textContent=s.state==="unavailable"?"nedostupné":(isOn?"zapnuto":"vypnuto");t.appendChild(sm);
+    b.appendChild(ic);b.appendChild(t);
+    b.addEventListener("click",function(){
+      var dom=s.entity_id.split(".")[0];
+      s.state=isOn?"off":"on";renderDevices();
+      if(!TOKEN)return;
+      api("/api/services/"+dom+"/toggle",{method:"POST",body:JSON.stringify({entity_id:s.entity_id})}).then(refresh).catch(refresh);
+    });
+    box.appendChild(b);
+  });
+  $("homeInfo").textContent=devs.length?on+" zapnuto":"";
+  $("allOff").hidden=!devs.length;
+  if(!devs.length)$("haHint").textContent="Nenalezena žádná světla ani zásuvky.";else $("haHint").textContent="";
+}
+function renderWx(){
+  var w=states.filter(function(s){return s.entity_id.indexOf("weather.")===0})[0];
+  if(!w)return;
+  var t=w.attributes.temperature;
+  $("wx").textContent=(t!=null?Math.round(t)+"° ":"")+(WX[w.state]||w.state);
+  var f=(w.attributes.forecast||[]).slice(0,3).map(function(x){var d=new Date(x.datetime);return DAYS[d.getDay()].slice(0,2)+" "+Math.round(x.temperature)+"°"});
+  $("wxSub").textContent=f.join(" · ");
+}
+function loadCal(){
+  var cals=states.filter(function(s){return s.entity_id.indexOf("calendar.")===0});
+  if(!cals.length)return;
+  var a=new Date();a.setHours(0,0,0,0);var b=new Date(a.getTime()+864e5);
+  Promise.all(cals.map(function(c){return api("/api/calendars/"+c.entity_id+"?start="+a.toISOString()+"&end="+b.toISOString()).catch(function(){return[]})})).then(function(r){
+    var items=[].concat.apply([],r).map(function(e){var st=e.start.dateTime?new Date(e.start.dateTime):null;return{t:(st?("0"+st.getHours()).slice(-2)+":"+("0"+st.getMinutes()).slice(-2)+" ":"celý den ")+e.summary,k:st?st.getTime():0}}).sort(function(x,y){return x.k-y.k});
+    calItems=items.map(function(i){return i.t});renderEv();
+  });
+}
+var calItems=[];
+var _renderEv=renderEv;
+renderEv=function(){
+  var ul=$("events");ul.textContent="";
+  var all=calItems.map(function(t){return{t:t,cal:true}}).concat(ev.items.map(function(t,i){return{t:t,i:i}}));
+  if(!all.length){var li=document.createElement("li");li.className="empty";li.textContent="Dnes nic naplánováno 🎉";ul.appendChild(li)}
+  all.forEach(function(x){
+    var li=document.createElement("li"),sp=document.createElement("span");var mt=/^(\d{1,2}:\d{2}|celý den)\s+(.*)$/.exec(x.t);if(mt){var tm=document.createElement("span");tm.className="ev-t";tm.textContent=mt[1];sp.appendChild(tm);sp.appendChild(document.createTextNode(mt[2]))}else sp.textContent=x.t;
+    if(!x.cal){var cb=document.createElement("input");cb.type="checkbox";cb.addEventListener("change",function(){ev.items.splice(x.i,1);save("ev",ev);renderEv()});li.appendChild(cb)}
+    
+    li.appendChild(sp);ul.appendChild(li);
+  });
+};
+var demo=[{entity_id:"light.obyvak",state:"on",attributes:{friendly_name:"Světlo obývák"}},{entity_id:"light.kuchyn",state:"off",attributes:{friendly_name:"Světlo kuchyň"}},{entity_id:"light.detsky",state:"on",attributes:{friendly_name:"Světlo dětský pokoj"}},{entity_id:"switch.vanoce",state:"on",attributes:{friendly_name:"Vánoční osvětlení"}},{entity_id:"switch.konvice",state:"off",attributes:{friendly_name:"Zásuvka konvice"}},{entity_id:"switch.tv",state:"off",attributes:{friendly_name:"Zásuvka TV"}}];
+$("setupLink").addEventListener("click",function(){$("setup").hidden=!$("setup").hidden});
+function refresh(){
+  if(!TOKEN){
+    if(!states.length)states=demo;
+    renderDevices();$("haHint").textContent="Ukázková data, dokud nepřipojíš Home Assistant.";return}
+  return api("/api/states").then(function(r){states=r;$("setup").hidden=true;$("setupLink").hidden=true;renderDevices();renderWx();if(!calItems.length)loadCal()}).catch(function(e){
+    if(e.message==="auth"){TOKEN="";save("haToken","");$("setup").hidden=false;$("haHint").textContent="Token nefunguje, zadej nový."}
+    else $("haHint").textContent="Home Assistant není dostupný."});
+}
+$("tokenOk").addEventListener("click",function(){TOKEN=$("tokenIn").value.trim();save("haToken",TOKEN);$("tokenIn").value="";refresh()});
+$("allOff").addEventListener("click",function(){
+  if(!TOKEN){states.forEach(function(s){s.state="off"});renderDevices();return}
+  var ids=states.filter(function(s){return /^(light|switch)\./.test(s.entity_id)&&s.state==="on"}).map(function(s){return s.entity_id});
+  ids.forEach(function(id){api("/api/services/"+id.split(".")[0]+"/turn_off",{method:"POST",body:JSON.stringify({entity_id:id})})});
+  setTimeout(refresh,600);
+});
+renderEv();refresh();setInterval(refresh,8000);
+
+/* ===== konfigurace ===== */
+var DEF={key:"",place:"Praha",lat:50.0755,lon:14.4378,ha:"",picks:[
+ {e:"🎸",n:"Nohavica",q:"Jaromír Nohavica",pl:""},
+ {e:"🎤",n:"Plihal",q:"Karel Plihal",pl:""},
+ {e:"🎄",n:"Vánoční",q:"vánoční písničky",pl:""},
+ {e:"🎶",n:"Ed Sheeran",q:"Ed Sheeran",pl:""}]};
+var cfg=Object.assign({},DEF,load("cfg",{}));
+if(cfg.ha)HA_URL=cfg.ha.replace(/\/$/,"");
+
+/* ===== počasí (Open-Meteo) ===== */
+var WC={0:"☀️ Jasno",1:"🌤️ Skoro jasno",2:"⛅ Polojasno",3:"☁️ Zataženo",45:"🌫️ Mlha",48:"🌫️ Mlha",51:"🌦️ Mrholení",53:"🌦️ Mrholení",55:"🌧️ Mrholení",61:"🌧️ Déšť",63:"🌧️ Déšť",65:"🌧️ Silný déšť",71:"🌨️ Sníh",73:"🌨️ Sníh",75:"❄️ Silný sníh",77:"🌨️ Sněhové zrnka",80:"🌦️ Přeháňky",81:"🌧️ Přeháňky",82:"🌧️ Silné přeháňky",85:"🌨️ Sněhové přeháňky",86:"🌨️ Sněžení",95:"⛈️ Bouřka",96:"⛈️ Bouřka s kroupami",99:"⛈️ Bouřka s kroupami"};
+function loadWx(){
+  fetch("https://api.open-meteo.com/v1/forecast?latitude="+cfg.lat+"&longitude="+cfg.lon+"&current=temperature_2m,weather_code&daily=temperature_2m_max,weather_code&forecast_days=4&timezone=auto")
+  .then(function(r){return r.json()}).then(function(j){
+    $("wx").textContent=Math.round(j.current.temperature_2m)+"° "+(WC[j.current.weather_code]||"");
+    var f=[];for(var i=1;i<4;i++){var d=new Date(j.daily.time[i]);f.push(DAYS[d.getDay()].slice(0,2)+" "+Math.round(j.daily.temperature_2m_max[i])+"°")}
+    $("wxSub").textContent=cfg.place+" · "+f.join(" · ");
+  }).catch(function(){$("wx").textContent="3° ☁️ Zataženo";$("wxSub").textContent="ukázka · Út 4° · St 2° · Čt 1°"});
+}
+renderWx=function(){};
+loadWx();setInterval(loadWx,20*60*1000);
+
+/* ===== video / hudba (YouTube) ===== */
+var player=null,ytReady=false,pending=null;
+var tag=document.createElement("script");tag.src="https://www.youtube.com/iframe_api";document.head.appendChild(tag);
+window.onYouTubeIframeAPIReady=function(){
+  player=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,rel:0},events:{onReady:function(){ytReady=true;if(pending){pending();pending=null}}}});
+};
+function playList(id){
+  $("ph").style.display="none";$("ytwrap").style.border="0";
+  var go=function(){player.loadPlaylist({listType:"playlist",list:id})};
+  if(ytReady)go();else pending=go;
+}
+function parsePl(u){var m=/[?&]list=([A-Za-z0-9_-]+)/.exec(u||"");return m?m[1]:(/^[A-Za-z0-9_-]{10,}$/.test(u||"")?u:"")}
+function pick(p){
+  var pl=parsePl(p.pl);
+  if(pl){playList(pl);$("musicHint").textContent="Hraje: "+p.n;return}
+  if(cfg.key){
+    $("musicHint").textContent="Hledám…";
+    fetch("https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist&maxResults=1&q="+encodeURIComponent(p.q)+"&key="+encodeURIComponent(cfg.key))
+    .then(function(r){return r.json()}).then(function(j){var id=j.items&&j.items[0]&&j.items[0].id.playlistId;if(id){playList(id);$("musicHint").textContent="Hraje: "+p.n}else $("musicHint").textContent="Nic nenalezeno."}).catch(function(){$("musicHint").textContent="Hledání se nepovedlo."});
+    return;
+  }
+  $("musicHint").textContent="Bez nastavení se otevře YouTube Music. Playlist si nastav v ⚙️.";
+  window.open("https://music.youtube.com/search?q="+encodeURIComponent(p.q),"_blank");
+}
+function renderPicks(){
+  var box=$("picks");box.textContent="";
+  cfg.picks.forEach(function(p,i){
+    var b=document.createElement("button");b.type="button";b.className="btn"+(i===2?" on":"");
+    var ic=document.createElement("span");ic.className="ic";ic.textContent=p.e;
+    var t=document.createElement("span");t.textContent=p.n;
+    b.appendChild(ic);b.appendChild(t);b.addEventListener("click",function(){pick(p)});box.appendChild(b);
+  });
+}
+renderPicks();
+$("pPrev").addEventListener("click",function(){if(player&&ytReady)player.previousVideo()});
+$("pNext").addEventListener("click",function(){if(player&&ytReady)player.nextVideo()});
+
+/* ===== nastavení ===== */
+function openCfg(){
+  var box=$("cfgPicks");box.textContent="";
+  cfg.picks.forEach(function(p,i){var r=document.createElement("div");r.className="row";var inp=document.createElement("input");inp.type="text";inp.placeholder=p.n+" – odkaz na playlist";inp.value=p.pl||"";inp.dataset.i=i;r.appendChild(inp);box.appendChild(r)});
+  $("cfgKey").value=cfg.key;$("cfgPlace").value=cfg.place;$("cfgLat").value=cfg.lat;$("cfgLon").value=cfg.lon;$("cfgHa").value=cfg.ha;
+  $("cfgBox").hidden=false;
+}
+$("cfgBtn").addEventListener("click",function(){if($("cfgBox").hidden)openCfg();else $("cfgBox").hidden=true});
+$("cfgSave").addEventListener("click",function(){
+  document.querySelectorAll("#cfgPicks input").forEach(function(i){cfg.picks[+i.dataset.i].pl=i.value.trim()});
+  cfg.key=$("cfgKey").value.trim();cfg.place=$("cfgPlace").value.trim()||"Praha";
+  cfg.lat=parseFloat($("cfgLat").value)||DEF.lat;cfg.lon=parseFloat($("cfgLon").value)||DEF.lon;cfg.ha=$("cfgHa").value.trim();
+  save("cfg",cfg);$("cfgBox").hidden=true;location.reload();
+});
+
+/* ===== diktování (Web Speech API) ===== */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR&&!dict){
+  var rec=new SR();rec.lang="cs-CZ";rec.interimResults=true;rec.continuous=true;
+  var cbP=function(){},cbF=function(){},cbS=function(){};
+  rec.onresult=function(e){for(var i=e.resultIndex;i<e.results.length;i++){var r=e.results[i];if(r.isFinal)cbF({text:r[0].transcript});else cbP({text:r[0].transcript})}};
+  rec.onstart=function(){cbS({state:"listening"})};
+  rec.onend=function(){cbS({state:"idle"})};
+  rec.onerror=function(){cbS({state:"idle"})};
+  dict={start:function(){try{rec.start();return Promise.resolve()}catch(e){return Promise.reject(e)}},stop:function(){try{rec.stop()}catch(e){}return Promise.resolve()}};
+  dict.onPartial=function(f){cbP=f};dict.onFinal=function(f){cbF=f};dict.onState=function(f){cbS=f};
+  dict.onPartial(function(r){$("noteText").value=(base+" "+r.text).trim()});
+  dict.onFinal(function(r){base=(base+" "+r.text).trim();$("noteText").value=base});
+  dict.onState(function(s){listening=s.state==="listening";if(listening)setHint("🎤 Poslouchám… řekni poznámku a pak stiskni ✔",true);else if(!$("newRow").hidden)setHint("")});
+}
+var JOKES=["Přijde žába do obchodu a říká: „Dám si jeden skok, prosím.“", "Co dělá ryba v knihovně? Čte si ploutvičku.", "Co řekl komín hasiči? Nehas, já jen kouřím!", "Víte, co je zelené a skáče po poli? Skákavá okurka!", "Proč chodí kuře přes silnici? Aby se dostalo na druhou stranu.", "Co říká jedno kolo druhému? Točíš se mi v hlavě.", "Jak se říká medvědovi bez zubů? Gumový medvídek.", "Proč si sněhulák bere mrkev? Protože mu nikdo nechce dát jahodu.", "Učitelka se ptá: „Jaký je to měsíc, který má 28 dní?“ Pepíček odpoví: „Všechny!“", "Maminka se ptá Honzíka: „Kolik je dva plus dva?“ Honzík: „Čtyři!“ „A tři plus tři?“ „Šest! A ty jsi chytrá!“", "Proč nemůže leknín kvést v noci? Protože spí na hladině.", "Co říká kamarád raketě? Počkej, já jdu taky!", "Víte, proč nosí kachna peřinu? Aby jí nebyla zima na peříčko.", "Co řekl strom na jaře? Konečně mám nové šaty!", "Proč má želva krunýř? Aby si nemusela nosit batoh do školy.", "Proč svítí světluška? Aby ji máma našla i potmě.", "Co řekla jedna myš druhé? Pojď, ukradneme sýr, než ho kočka sní!", "Co dělá kobliha v lese? Hledá marmeládu.", "Jak se spí chobotnici? Na všech osmi bocích.", "Co říká nula osmičce? Pěkný opasek!", "Víte, jak poznáte, že je slon v lednici? Podle stop v másle.", "Proč se kuře nikdy neztratí? Protože má vždycky kuřátka za sebou.", "Učitelka: „Pepíčku, řekni větu s číslem pět.“ Pepíček: „Pět minut před koncem hodiny se mi chce domů.“", "Co si dá sněhulák k snídani? Ledové cereálie!"];
+var jk=-1;
+function showJoke(next){
+  var n=JOKES.length;
+  if(jk<0){var d=new Date();jk=(d.getFullYear()*372+d.getMonth()*31+d.getDate())%n}
+  else if(next){var r;do{r=Math.floor(Math.random()*n)}while(r===jk&&n>1);jk=r}
+  $("joke").textContent=JOKES[jk];$("jokeNo").textContent=(jk+1)+" / "+n;
+}
+var saved=load("savedJokes",[]);
+function renderLike(){
+  var on=saved.indexOf(JOKES[jk])>=0;
+  $("jLike").style.background=on?"linear-gradient(180deg,var(--gold),var(--gold2))":"var(--tile)";
+  $("jLike").style.borderColor=on?"var(--gold)":"var(--line)";
+  $("jCount").textContent=saved.length;
+}
+var _sj=showJoke;showJoke=function(n){_sj(n);renderLike()};
+$("joke").addEventListener("click",function(){showJoke(true)});
+$("joke").addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();showJoke(true)}});
+$("jNext").addEventListener("click",function(){showJoke(true)});
+$("jLike").addEventListener("click",function(){
+  var i=saved.indexOf(JOKES[jk]);
+  if(i>=0)saved.splice(i,1);else saved.unshift(JOKES[jk]);
+  save("savedJokes",saved);renderLike();
+});
+function renderSaved(){
+  var ul=$("savedList");ul.textContent="";
+  if(!saved.length){var li=document.createElement("li");li.className="empty";li.textContent="Zatím žádné uložené vtipy. Klepni na 👍 u vtipu.";ul.appendChild(li)}
+  saved.forEach(function(t,i){
+    var li=document.createElement("li"),sp=document.createElement("span"),x=document.createElement("button");
+    sp.textContent=t;sp.style.fontSize=".98rem";
+    x.type="button";x.className="pill";x.textContent="✕";x.setAttribute("aria-label","Odebrat");x.style.cssText="min-height:36px;padding:0 12px;flex:none";
+    x.addEventListener("click",function(){saved.splice(i,1);save("savedJokes",saved);renderSaved();renderLike()});
+    li.appendChild(sp);li.appendChild(x);ul.appendChild(li);
+  });
+}
+$("jSaved").addEventListener("click",function(){renderSaved();$("jokeView").hidden=true;$("savedView").hidden=false});
+$("jBack").addEventListener("click",function(){$("savedView").hidden=true;$("jokeView").hidden=false});
+showJoke(false);
+})();
+</script>
+</body>
+</html>
